@@ -135,6 +135,12 @@ Os testes cobrem domínio, aplicação, adaptadores HTTP, OIDC, configuração e
 | [`docs/openapi.yaml`](docs/openapi.yaml) | Contrato da API HTTP e WebSocket |
 | [`docs/adr/`](docs/adr) | Registros de decisões de arquitetura |
 | [`docs/security-and-quality-review.md`](docs/security-and-quality-review.md) | Problemas de segurança e qualidade, com correções |
+| [`docs/jobs-and-queues.md`](docs/jobs-and-queues.md) | Conceitos de jobs e filas, tipos e ordem de implementação |
+| [`docs/jobs-memory-queue.md`](docs/jobs-memory-queue.md) | Fila em memória com channels e workers de Go |
+| [`docs/jobs-mariadb-queue.md`](docs/jobs-mariadb-queue.md) | Fila durável com MariaDB e transactional outbox |
+| [`docs/jobs-redis-queue.md`](docs/jobs-redis-queue.md) | Fila distribuída com Redis |
+| [`docs/jobs-rabbitmq-queue.md`](docs/jobs-rabbitmq-queue.md) | Exchanges, consumers e acknowledgements do RabbitMQ |
+| [`docs/cron.md`](docs/cron.md) | Expressões cron e comportamento de trabalhos agendados |
 | [`README.md`](README.md) | Versão em inglês deste README |
 
 ## Decisões de arquitetura

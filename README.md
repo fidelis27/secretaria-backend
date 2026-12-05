@@ -136,6 +136,12 @@ Tests cover domain, application, HTTP adapters, OIDC, configuration and migratio
 | [`docs/adr/`](docs/adr) | Architecture decision records |
 | [`docs/security-and-quality-review.md`](docs/security-and-quality-review.md) | Security and quality findings with fixes |
 | [`README.pt.md`](README.pt.md) | Portuguese translation of this README |
+| [`docs/jobs-and-queues.md`](docs/jobs-and-queues.md) | Job and queue concepts, types and implementation order |
+| [`docs/jobs-memory-queue.md`](docs/jobs-memory-queue.md) | In-memory Go channel and worker queue |
+| [`docs/jobs-mariadb-queue.md`](docs/jobs-mariadb-queue.md) | Durable MariaDB queue and transactional outbox |
+| [`docs/jobs-redis-queue.md`](docs/jobs-redis-queue.md) | Distributed Redis queue |
+| [`docs/jobs-rabbitmq-queue.md`](docs/jobs-rabbitmq-queue.md) | RabbitMQ exchanges, consumers and acknowledgements |
+| [`docs/cron.md`](docs/cron.md) | Cron expressions and scheduled job behavior |
 
 ## Architecture decisions
 
