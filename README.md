@@ -49,6 +49,11 @@ The server reads environment variables. `.env.example` contains local developmen
 | `RATE_LIMIT_PER_MINUTE` | `120` | Token-bucket capacity and refill rate per user or IP. |
 | `CORS_ORIGINS` | empty | Comma-separated allowed origins; configure explicitly in production. |
 | `BOOTSTRAP_SUPER_ADMIN_EMAIL` | empty | Account promoted or created only when no local superadmin exists. |
+| `JOB_QUEUE_ENABLED` | `false` | Enables the in-process memory queue and cron scheduler. Jobs are lost on restart. |
+| `JOB_QUEUE_WORKERS` | `2` | Number of memory queue workers. |
+| `JOB_QUEUE_BUFFER` | `100` | Maximum number of jobs buffered in memory. |
+| `JOB_CRON_SCHEDULE` | `0 * * * *` | Cron expression for scheduled demonstration jobs. |
+| `JOB_CRON_TIMEZONE` | `UTC` | Timezone used by the cron scheduler. |
 
 ## Authentication
 
