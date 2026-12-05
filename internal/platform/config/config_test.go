@@ -48,3 +48,42 @@ func TestLoadRejectsInvalidRateLimit(t *testing.T) {
 		t.Fatal("zero RATE_LIMIT_PER_MINUTE should be rejected")
 	}
 }
+
+func TestLoadJobQueueDefaults(t *testing.T) {
+	t.Setenv("JOB_QUEUE_ENABLED", "")
+	t.Setenv("JOB_QUEUE_WORKERS", "")
+	t.Setenv("JOB_QUEUE_BUFFER", "")
+
+	config, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if config.JobQueueEnabled {
+		t.Fatal("job queue should be disabled by default")
+	}
+	if config.JobQueueWorkers != 2 {
+		t.Fatalf("expected 2 workers, got %d", config.JobQueueWorkers)
+	}
+	if config.JobQueueBuffer != 100 {
+		t.Fatalf("expected buffer size 100, got %d", config.JobQueueBuffer)
+	}
+}
+
+func TestLoadRejectsInvalidJobQueueSettings(t *testing.T) {
+	for _, test := range []struct {
+		name  string
+		key   string
+		value string
+	}{
+		{name: "workers", key: "JOB_QUEUE_WORKERS", value: "0"},
+		{name: "buffer", key: "JOB_QUEUE_BUFFER", value: "0"},
+		{name: "enabled", key: "JOB_QUEUE_ENABLED", value: "invalid"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			t.Setenv(test.key, test.value)
+			if _, err := Load(); err == nil {
+				t.Fatalf("%s=%q should be rejected", test.key, test.value)
+			}
+		})
+	}
+}
