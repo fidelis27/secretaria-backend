@@ -96,4 +96,3 @@ A cron worker can insert pending jobs at its schedule. It can also repair overdu
 - a row lease must handle crashes and clock differences;
 - JSON payload validation is the application worker's responsibility;
 - large payloads belong in object storage or a different queue.
-

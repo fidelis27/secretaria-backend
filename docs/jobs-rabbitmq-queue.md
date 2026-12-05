@@ -125,4 +125,3 @@ Monitor:
 ## When to use RabbitMQ
 
 Choose RabbitMQ when routing, acknowledgements and communication between multiple services justify another moving part. For one process sending one type of email, MariaDB or Redis is usually simpler.
-

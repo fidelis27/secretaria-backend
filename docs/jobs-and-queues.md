@@ -94,4 +94,3 @@ For a production email flow, each job should be idempotent:
 2. Add MariaDB persistence and retry states.
 3. Replace or supplement it with Redis or RabbitMQ if multiple processes need to consume jobs.
 4. Add cron scheduling only after the queue has a stable interface.
-

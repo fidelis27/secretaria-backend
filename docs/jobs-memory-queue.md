@@ -116,4 +116,3 @@ A cron scheduler can call `EmailQueue.Enqueue`. A cron tick is the producer; the
 ## Before moving to another queue
 
 Keep the application-facing `EmailQueue` interface stable. Its memory implementation can later be replaced by MariaDB, Redis or RabbitMQ.
-
