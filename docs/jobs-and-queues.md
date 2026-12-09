@@ -31,10 +31,10 @@ An enrollment should not send an email synchronously inside the HTTP request. A 
 
 ## Current project flow
 
-The server currently registers the HTTP API, MariaDB repositories and an in-process `Bus` in [main.go](../cmd/server/main.go). The `Bus` broadcasts domain events to WebSocket subscribers:
+The server currently registers the HTTP API, PostgreSQL repositories and an in-process `Bus` in [main.go](../cmd/server/main.go). The `Bus` broadcasts domain events to WebSocket subscribers:
 
 ```text
-HTTP handler -> use case -> MariaDB -> EventService -> Bus -> WebSocket
+HTTP handler -> use case -> PostgreSQL -> EventService -> Bus -> WebSocket
 ```
 
 The existing `Bus` is not a durable queue. Its channels are memory-only, drop events when a subscriber is busy and lose jobs after a process restart.

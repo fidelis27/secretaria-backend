@@ -22,4 +22,4 @@ Migration `007_promote_owner_super_admin.sql` is historical and contains an emai
 
 ## Remaining work from this review
 
-The transactional outbox remains pending. Other remaining items include declarative route authorization, keeping OpenAPI in sync, fully standardizing errors, pagination/search/idempotency, coverage thresholds, MariaDB integration tests in CI, security linters, and production Docker image hardening.
+The transactional outbox remains pending. Other remaining items include declarative route authorization, keeping OpenAPI in sync, fully standardizing errors, pagination/search/idempotency, coverage thresholds, PostgreSQL integration tests in CI, security linters, and production Docker image hardening.

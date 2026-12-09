@@ -84,7 +84,7 @@ Platform cron -> POST /internal/jobs/reminders
 
 Internal endpoints require separate authentication or signed service credentials. Do not expose an unauthenticated job endpoint.
 
-The API should create queue jobs. The platform cron should not contain business logic or direct MariaDB writes.
+The API should create queue jobs. The platform cron should not contain business logic or direct PostgreSQL writes.
 
 ## Exact scheduling versus catch-up
 
@@ -104,7 +104,7 @@ A cron tick must be safe to repeat. Use a stable key based on the schedule and t
 reminder:2026-12-05:student-123
 ```
 
-Store or deduplicate this key in Redis or MariaDB. A unique constraint or idempotency table prevents the same scheduled run from adding duplicate jobs.
+Store or deduplicate this key in Redis or PostgreSQL. A unique constraint or idempotency table prevents the same scheduled run from adding duplicate jobs.
 
 ## Observability
 
@@ -127,4 +127,4 @@ Do not place secrets or complete email payloads in logs.
 2. Add one in-memory queue and worker.
 3. Add a cron scheduler for a `health` or `send-reminder` experiment.
 4. Run exactly one scheduler replica or add a distributed lock.
-5. Move to MariaDB or Redis only after the interface and tests are stable.
+5. Move to PostgreSQL or Redis only after the interface and tests are stable.

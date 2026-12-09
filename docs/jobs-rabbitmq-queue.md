@@ -98,9 +98,9 @@ permanent failure
 
 The failed queue should have a human-visible retry or discard workflow.
 
-## Atomicity with MariaDB
+## Atomicity with PostgreSQL
 
-Publishing to RabbitMQ after a database commit has the same loss problem as domain events:
+Publishing to RabbitMQ after a PostgreSQL commit has the same loss problem as domain events:
 
 ```text
 database write succeeds
@@ -108,7 +108,7 @@ broker publish fails
 message is lost
 ```
 
-Use a transactional outbox in MariaDB to be the source of truth. A dispatcher reads outbox rows and publishes them to RabbitMQ, then marks them published.
+Use a transactional outbox in PostgreSQL as the source of truth. A dispatcher reads outbox rows and publishes them to RabbitMQ, then marks them published.
 
 ## Operations
 

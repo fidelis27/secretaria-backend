@@ -14,7 +14,7 @@ flowchart LR
     subgraph api["secretaria-backend (Render)"]
         http["HTTP API<br/>+ WebSocket /events"]
     end
-    db[("MariaDB<br/>TLS")]
+    db[("PostgreSQL<br/>TLS")]
     supa["Supabase Auth<br/>OIDC discovery + JWKS"]
 
     fe -- "HTTPS, Bearer JWT" --> http
@@ -41,7 +41,7 @@ flowchart TB
 
     subgraph adapters["internal/adapters"]
         httpserver["httpserver<br/>handlers, middleware, WebSocket"]
-        mariadb["mariadb<br/>repositories"]
+        postgres["postgres<br/>repositories"]
         oidc["oidc<br/>token verifier"]
     end
 
@@ -57,7 +57,7 @@ flowchart TB
     end
 
     server --> httpserver
-    server --> mariadb
+    server --> postgres
     server --> oidc
     httpserver --> uc
     httpserver --> pol
@@ -66,7 +66,7 @@ flowchart TB
     uc --> ports
     ev --> ports
     pol --> ports
-    mariadb -. "implements" .-> ports
+    postgres -. "implements" .-> ports
 ```
 
 `main` only wires dependencies. Business rules live in the domain and use cases, not in SQL.
@@ -88,7 +88,7 @@ flowchart LR
     h --> p["Authorization policy"]
     p --> s["Use case"]
     s --> r["Repository"]
-    r --> db[("MariaDB")]
+    r --> db[("PostgreSQL")]
 ```
 
 Notes that matter when debugging:
@@ -153,7 +153,7 @@ sequenceDiagram
     participant H as Handler
     participant P as Policy
     participant S as Use case
-    participant DB as MariaDB
+    participant DB as PostgreSQL
     participant E as Event service
     participant B as Bus
 
@@ -293,7 +293,7 @@ flowchart LR
     subgraph render["Render web service"]
         app["./app (cmd/server)<br/>health check: /health"]
     end
-    app --> db[("MariaDB, TLS")]
+    app --> db[("PostgreSQL, TLS")]
     app --> supa["Supabase Auth"]
     mig["go run ./cmd/migrate<br/>(schema_migrations)"] -. "manual step, not in render.yaml or CI" .-> db
 ```
@@ -302,22 +302,22 @@ Configuration is by environment variables (`DB_*`, `OIDC_ISSUER`, `OIDC_AUDIENCE
 
 ### Local Docker Compose
 
-Compose runs MariaDB, the one-shot migration/bootstrap command, and the API.
+Compose runs PostgreSQL, the one-shot migration/bootstrap command, and the API.
 The optional seed service runs only with the `seed` profile.
 
 ```mermaid
 flowchart LR
-    api["API container<br/>non-root, /health"] --> db[("MariaDB container")]
+    api["API container<br/>non-root, /health"] --> db[("PostgreSQL container")]
     migration["migrate container<br/>one-shot"] --> db
     seed["seed container<br/>optional profile"] --> db
-    volume[("mariadb_data volume")] --- db
+    volume[("postgres_data volume")] --- db
     api -- "OIDC discovery + JWKS" --> supa["Configured Supabase project"]
     browser["Local frontend<br/>loopback origin"] -->|"HTTP :3333"| api
 ```
 
 The containers share an isolated Compose network; only the API and database
 ports are published to loopback. `GET /health` checks database connectivity.
-The API uses `APP_ENV=development` and `DB_TLS=false`; loopback CORS is already
+The API uses `APP_ENV=development` and `DB_SSL_MODE=disable`; loopback CORS is already
 allowed in non-production. Set `OIDC_ISSUER` to a real Supabase issuer before
 starting the API. This stack is local-only and does not change the Render
 deployment described above. See [ADR 0004](adr/0004-local-docker-image.md) for
