@@ -10,8 +10,8 @@ DELETE FROM institutions
 WHERE id = 'transfer-origin'
   AND NOT EXISTS (
       SELECT 1
-      FROM `groups`
-      WHERE `groups`.institution_id = institutions.id
+      FROM "groups"
+      WHERE "groups".institution_id = institutions.id
   )
   AND NOT EXISTS (
       SELECT 1

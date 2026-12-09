@@ -1,4 +1,4 @@
-package mariadb
+package postgres
 
 import (
 	"context"
@@ -17,7 +17,7 @@ func NewMemberGroupRepository(connection *Connection) MemberGroupRepository {
 }
 
 func (repository MemberGroupRepository) ListInstitutionIDsByUser(ctx context.Context, userID string) ([]string, error) {
-	query := `SELECT DISTINCT g.institution_id FROM member_groups mg INNER JOIN ` + groupsTable + ` g ON g.id = mg.group_id WHERE mg.user_id = ?`
+	query := `SELECT DISTINCT g.institution_id FROM member_groups mg INNER JOIN ` + groupsTable + ` g ON g.id = mg.group_id WHERE mg.user_id = $1`
 	rows, err := repository.connection.database.QueryContext(ctx, query, userID)
 	if err != nil {
 		return nil, fmt.Errorf("list visible institutions: %w", err)
@@ -40,7 +40,7 @@ func (repository MemberGroupRepository) ListInstitutionIDsByUser(ctx context.Con
 func (repository MemberGroupRepository) FindByUserAndInstitution(ctx context.Context, userID string, institutionID string) ([]domainauthorization.Membership, error) {
 	query := `SELECT mg.user_id, mg.group_id, g.institution_id, mg.role
 FROM member_groups mg INNER JOIN ` + groupsTable + ` g ON g.id = mg.group_id
-WHERE mg.user_id = ? AND g.institution_id = ?`
+WHERE mg.user_id = $1 AND g.institution_id = $2`
 	rows, err := repository.connection.database.QueryContext(ctx, query, userID, institutionID)
 	if err != nil {
 		return nil, fmt.Errorf("find memberships by institution: %w", err)
@@ -65,7 +65,7 @@ func (repository MemberGroupRepository) FindByUserAndGroup(ctx context.Context, 
 	var membership domainauthorization.Membership
 	query := `SELECT mg.user_id, mg.group_id, g.institution_id, mg.role
 FROM member_groups mg INNER JOIN ` + groupsTable + ` g ON g.id = mg.group_id
-WHERE mg.user_id = ? AND mg.group_id = ?`
+WHERE mg.user_id = $1 AND mg.group_id = $2`
 	err := repository.connection.database.QueryRowContext(ctx, query, userID, groupID).
 		Scan(&membership.UserID, &membership.GroupID, &membership.InstitutionID, &membership.Role)
 	if err == sql.ErrNoRows {

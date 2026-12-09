@@ -1,4 +1,4 @@
-package mariadb
+package postgres
 
 import (
 	"context"
@@ -34,7 +34,7 @@ func (repository BootstrapRepository) Create(ctx context.Context, user domainuse
 
 func (repository BootstrapRepository) PromoteByEmail(ctx context.Context, email string) error {
 	result, err := repository.connection.database.ExecContext(ctx,
-		`UPDATE users SET super_admin = TRUE, status = 'active' WHERE email = ?`,
+		`UPDATE users SET super_admin = TRUE, status = 'active' WHERE email = $1`,
 		email,
 	)
 	if err != nil {

@@ -22,7 +22,7 @@ func TestServiceReportsDatabaseStatus(t *testing.T) {
 		wantMessage string
 	}{
 		{name: "available", want: true, wantMessage: "database available"},
-		{name: "unavailable", err: errors.New("ping MariaDB: connection refused"), want: false, wantMessage: "database unavailable"},
+		{name: "unavailable", err: errors.New("ping PostgreSQL: connection refused"), want: false, wantMessage: "database unavailable"},
 	}
 
 	for _, test := range tests {

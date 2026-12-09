@@ -1,4 +1,4 @@
-package mariadb
+package postgres
 
 import (
 	"context"
@@ -13,14 +13,22 @@ import (
 func integrationConnection(t *testing.T) *Connection {
 	t.Helper()
 	if os.Getenv("BACKEND_INTEGRATION") != "1" {
-		t.Skip("set BACKEND_INTEGRATION=1 to run MariaDB integration tests")
+		t.Skip("set BACKEND_INTEGRATION=1 to run PostgreSQL integration tests")
 	}
-	connection, err := Open(config.Config{
-		DBHost: "127.0.0.1",
-		DBPort: 3306,
-		DBName: "test",
-		DBUser: "root",
-	})
+	appConfig, err := config.Load()
+	if err != nil {
+		t.Fatalf("load integration database config: %v", err)
+	}
+	if appConfig.DBHost == "" {
+		appConfig.DBHost = "127.0.0.1"
+	}
+	if appConfig.DBName == "" {
+		appConfig.DBName = "secretaria"
+	}
+	if appConfig.DBUser == "" {
+		appConfig.DBUser = "secretaria"
+	}
+	connection, err := Open(appConfig)
 	if err != nil {
 		t.Fatalf("open integration database: %v", err)
 	}

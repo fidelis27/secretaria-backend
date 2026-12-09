@@ -1,4 +1,4 @@
-package mariadb
+package postgres
 
 import (
 	"context"
@@ -19,7 +19,7 @@ func NewUserRepository(connection *Connection) UserRepository {
 
 func (repository UserRepository) Create(ctx context.Context, entity domainuser.User) error {
 	_, err := repository.connection.database.ExecContext(ctx,
-		`INSERT INTO users (id, name, email, auth_sub, status, super_admin) VALUES (?, ?, ?, ?, ?, ?)`,
+		`INSERT INTO users (id, name, email, auth_sub, status, super_admin) VALUES ($1, $2, $3, $4, $5, $6)`,
 		entity.ID, entity.Name, entity.Email, nullableString(entity.AuthSub), entity.Status, entity.SuperAdmin,
 	)
 	if err != nil {
@@ -57,7 +57,7 @@ func (repository UserRepository) FindByID(ctx context.Context, id string) (domai
 	var entity domainuser.User
 	var authSub sql.NullString
 	err := repository.connection.database.QueryRowContext(ctx,
-		`SELECT id, name, email, auth_sub, status, super_admin FROM users WHERE id = ?`, id,
+		`SELECT id, name, email, auth_sub, status, super_admin FROM users WHERE id = $1`, id,
 	).Scan(&entity.ID, &entity.Name, &entity.Email, &authSub, &entity.Status, &entity.SuperAdmin)
 	if err == sql.ErrNoRows {
 		return domainuser.User{}, false, nil
@@ -73,7 +73,7 @@ func (repository UserRepository) FindByEmail(ctx context.Context, email string) 
 	var entity domainuser.User
 	var authSub sql.NullString
 	err := repository.connection.database.QueryRowContext(ctx,
-		`SELECT id, name, email, auth_sub, status, super_admin FROM users WHERE email = ?`, email,
+		`SELECT id, name, email, auth_sub, status, super_admin FROM users WHERE email = $1`, email,
 	).Scan(&entity.ID, &entity.Name, &entity.Email, &authSub, &entity.Status, &entity.SuperAdmin)
 	if err == sql.ErrNoRows {
 		return domainuser.User{}, false, nil
@@ -89,7 +89,7 @@ func (repository UserRepository) FindByAuthSub(ctx context.Context, authSub stri
 	var entity domainuser.User
 	var authValue sql.NullString
 	err := repository.connection.database.QueryRowContext(ctx,
-		`SELECT id, name, email, auth_sub, status, super_admin FROM users WHERE auth_sub = ?`, authSub,
+		`SELECT id, name, email, auth_sub, status, super_admin FROM users WHERE auth_sub = $1`, authSub,
 	).Scan(&entity.ID, &entity.Name, &entity.Email, &authValue, &entity.Status, &entity.SuperAdmin)
 	if err == sql.ErrNoRows {
 		return domainuser.User{}, false, nil
@@ -103,7 +103,7 @@ func (repository UserRepository) FindByAuthSub(ctx context.Context, authSub stri
 
 func (repository UserRepository) LinkAuthSub(ctx context.Context, userID string, authSub string) error {
 	_, err := repository.connection.database.ExecContext(ctx,
-		`UPDATE users SET auth_sub = ? WHERE id = ? AND (auth_sub IS NULL OR auth_sub = '')`,
+		`UPDATE users SET auth_sub = $1 WHERE id = $2 AND (auth_sub IS NULL OR auth_sub = '')`,
 		authSub, userID,
 	)
 	if err != nil {
@@ -114,7 +114,7 @@ func (repository UserRepository) LinkAuthSub(ctx context.Context, userID string,
 
 func (repository UserRepository) Update(ctx context.Context, entity domainuser.User) error {
 	_, err := repository.connection.database.ExecContext(ctx,
-		`UPDATE users SET name = ?, status = ? WHERE id = ?`,
+		`UPDATE users SET name = $1, status = $2 WHERE id = $3`,
 		entity.Name, entity.Status, entity.ID,
 	)
 	if err != nil {

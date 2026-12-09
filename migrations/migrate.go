@@ -4,33 +4,14 @@ import (
 	"context"
 	"database/sql"
 	"embed"
-	"errors"
 	"fmt"
 	"io/fs"
-	"log/slog"
 	"sort"
 	"strings"
-
-	"github.com/go-sql-driver/mysql"
 )
 
 //go:embed *.sql
 var Files embed.FS
-
-// alreadyExistsErrorCodes lists MySQL/MariaDB error numbers that indicate a
-// DDL statement's target object already exists. MySQL implicitly commits DDL
-// statements, so a migration that fails partway through leaves earlier
-// CREATE TABLE/INDEX statements applied even though the surrounding
-// transaction is rolled back and the migration is never recorded as applied.
-// Re-running such a migration would otherwise fail forever, so these errors
-// are treated as "already applied" for that statement and skipped.
-var alreadyExistsErrorCodes = map[uint16]bool{
-	1050: true, // ER_TABLE_EXISTS_ERROR
-	1060: true, // ER_DUP_FIELDNAME
-	1061: true, // ER_DUP_KEYNAME
-	1068: true, // ER_MULTIPLE_PRI_KEY
-	1826: true, // ER_FK_DUP_NAME
-}
 
 var skippedProductionMigrations = map[string]bool{
 	"004_seed_demo_super_admin.sql":     true,
@@ -42,8 +23,8 @@ func Apply(ctx context.Context, database *sql.DB) error {
 	if _, err := database.ExecContext(ctx, `
 CREATE TABLE IF NOT EXISTS schema_migrations (
     version VARCHAR(255) NOT NULL PRIMARY KEY,
-    applied_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`); err != nil {
+    applied_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+)`); err != nil {
 		return fmt.Errorf("create schema_migrations: %w", err)
 	}
 
@@ -58,7 +39,7 @@ CREATE TABLE IF NOT EXISTS schema_migrations (
 			continue
 		}
 		var applied bool
-		if err := database.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM schema_migrations WHERE version = ?)", entry).Scan(&applied); err != nil {
+		if err := database.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM schema_migrations WHERE version = $1)", entry).Scan(&applied); err != nil {
 			return fmt.Errorf("check migration %s: %w", entry, err)
 		}
 		if applied {
@@ -75,16 +56,11 @@ CREATE TABLE IF NOT EXISTS schema_migrations (
 		}
 		for _, statement := range splitStatements(string(contents)) {
 			if _, err := transaction.ExecContext(ctx, statement); err != nil {
-				var mysqlErr *mysql.MySQLError
-				if errors.As(err, &mysqlErr) && alreadyExistsErrorCodes[mysqlErr.Number] {
-					slog.Warn("skipping already-applied statement", "migration", entry, "error", err)
-					continue
-				}
 				_ = transaction.Rollback()
 				return fmt.Errorf("apply migration %s: %w", entry, err)
 			}
 		}
-		if _, err := transaction.ExecContext(ctx, "INSERT INTO schema_migrations (version) VALUES (?)", entry); err != nil {
+		if _, err := transaction.ExecContext(ctx, "INSERT INTO schema_migrations (version) VALUES ($1)", entry); err != nil {
 			_ = transaction.Rollback()
 			return fmt.Errorf("record migration %s: %w", entry, err)
 		}
@@ -101,6 +77,7 @@ func splitStatements(contents string) []string {
 	inSingleQuote := false
 	inDoubleQuote := false
 	inBacktickQuote := false
+	dollarQuote := ""
 	inLineComment := false
 	inBlockComment := false
 
@@ -112,6 +89,14 @@ func splitStatements(contents string) []string {
 		}
 
 		switch {
+		case dollarQuote != "":
+			if strings.HasPrefix(contents[i:], dollarQuote) {
+				current.WriteString(dollarQuote)
+				i += len(dollarQuote) - 1
+				dollarQuote = ""
+			} else {
+				current.WriteByte(ch)
+			}
 		case inLineComment:
 			if ch == '\n' {
 				inLineComment = false
@@ -168,6 +153,18 @@ func splitStatements(contents string) []string {
 		case ch == '`':
 			current.WriteByte(ch)
 			inBacktickQuote = true
+		case ch == '$':
+			tagEnd := strings.IndexByte(contents[i+1:], '$')
+			if tagEnd >= 0 {
+				tag := contents[i : i+tagEnd+2]
+				if strings.Trim(tag[1:len(tag)-1], "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_") == "" {
+					current.WriteString(tag)
+					i += len(tag) - 1
+					dollarQuote = tag
+					break
+				}
+			}
+			current.WriteByte(ch)
 		case ch == ';':
 			if statement := strings.TrimSpace(current.String()); statement != "" {
 				statements = append(statements, statement)

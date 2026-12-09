@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/go-sql-driver/mysql"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 var ErrDatabaseUnavailable = errors.New("database unavailable")
@@ -21,7 +21,7 @@ func Classify(err error) error {
 
 	message := strings.ToLower(err.Error())
 	for _, keyword := range []string{
-		"ping mariadb",
+		"ping postgresql",
 		"database unavailable",
 		"connection refused",
 		"no such host",
@@ -29,7 +29,8 @@ func Classify(err error) error {
 		"dial tcp",
 		"too many connections",
 		"access denied",
-		"mysql",
+		"postgres",
+		"pgx",
 	} {
 		if strings.Contains(message, keyword) {
 			return ErrDatabaseUnavailable
@@ -44,8 +45,8 @@ func IsDatabaseUnavailable(err error) bool {
 }
 
 func IsDuplicateEntry(err error) bool {
-	var mysqlErr *mysql.MySQLError
-	return errors.As(err, &mysqlErr) && mysqlErr.Number == 1062
+	var postgresErr *pgconn.PgError
+	return errors.As(err, &postgresErr) && postgresErr.Code == "23505"
 }
 
 func DuplicateEntryMessage(err error) string {
@@ -66,8 +67,8 @@ func DuplicateEntryMessage(err error) string {
 }
 
 func IsForeignKeyViolation(err error) bool {
-	var mysqlErr *mysql.MySQLError
-	return errors.As(err, &mysqlErr) && (mysqlErr.Number == 1451 || mysqlErr.Number == 1452)
+	var postgresErr *pgconn.PgError
+	return errors.As(err, &postgresErr) && postgresErr.Code == "23503"
 }
 
 func MessageFor(err error) string {

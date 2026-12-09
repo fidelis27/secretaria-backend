@@ -5,7 +5,7 @@ import (
 	"log/slog"
 	"os"
 
-	"github.com/fidelis27/secretaria-backend/internal/adapters/mariadb"
+	"github.com/fidelis27/secretaria-backend/internal/adapters/postgres"
 	applicationbootstrap "github.com/fidelis27/secretaria-backend/internal/application/bootstrap"
 	"github.com/fidelis27/secretaria-backend/internal/platform/config"
 	"github.com/fidelis27/secretaria-backend/migrations"
@@ -17,7 +17,7 @@ func main() {
 		slog.Error("failed to load configuration", "error", err)
 		os.Exit(1)
 	}
-	database, err := mariadb.Open(appConfig)
+	database, err := postgres.Open(appConfig)
 	if err != nil {
 		slog.Error("failed to open database", "error", err)
 		os.Exit(1)
@@ -29,7 +29,7 @@ func main() {
 		os.Exit(1)
 	}
 
-	bootstrapService := applicationbootstrap.NewService(mariadb.NewBootstrapRepository(database))
+	bootstrapService := applicationbootstrap.NewService(postgres.NewBootstrapRepository(database))
 	if _, err := bootstrapService.EnsureFirstSuperAdmin(context.Background(), appConfig.BootstrapSuperAdminEmail); err != nil {
 		slog.Error("failed to bootstrap first superadmin", "error", err)
 		os.Exit(1)

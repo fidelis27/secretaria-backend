@@ -5,6 +5,7 @@ CREATE TABLE audit_event_institutions (
     CONSTRAINT fk_audit_event_institutions_event FOREIGN KEY (event_id)
         REFERENCES audit_events (event_id),
     CONSTRAINT fk_audit_event_institutions_institution FOREIGN KEY (institution_id)
-        REFERENCES institutions (id),
-    INDEX idx_audit_event_institutions_institution (institution_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+        REFERENCES institutions (id)
+);
+
+CREATE INDEX idx_audit_event_institutions_institution ON audit_event_institutions (institution_id);
