@@ -43,4 +43,3 @@ Não execute a API contra o novo banco antes de a carga de dados e a tabela `sch
 - Até 20 conexões simultâneas; uma única instância da API usa no máximo 10 pelo pool.
 - Atividade necessária para evitar desligamento por inatividade.
 - Sem SLA de 99,99%; manter backup exportado e plano de restauração independente.
-
