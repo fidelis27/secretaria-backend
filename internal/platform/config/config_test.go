@@ -42,6 +42,32 @@ func TestLoadAuthRequireVerifiedEmailCanBeConfigured(t *testing.T) {
 	}
 }
 
+func TestLoadDatabaseSSLModeDefaultsAndValidation(t *testing.T) {
+	t.Setenv("DB_SSL_MODE", "")
+	t.Setenv("APP_ENV", "development")
+	config, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if config.DBPort != 5432 || config.DBSSLMode != "disable" {
+		t.Fatalf("unexpected development database defaults: port=%d sslmode=%q", config.DBPort, config.DBSSLMode)
+	}
+
+	t.Setenv("APP_ENV", "production")
+	config, err = Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if config.DBSSLMode != "require" {
+		t.Fatalf("expected production sslmode require, got %q", config.DBSSLMode)
+	}
+
+	t.Setenv("DB_SSL_MODE", "invalid")
+	if _, err := Load(); err == nil {
+		t.Fatal("invalid DB_SSL_MODE should be rejected")
+	}
+}
+
 func TestLoadRejectsInvalidRateLimit(t *testing.T) {
 	t.Setenv("RATE_LIMIT_PER_MINUTE", "0")
 	if _, err := Load(); err == nil {

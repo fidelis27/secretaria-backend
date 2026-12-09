@@ -6,7 +6,7 @@ A versão em inglês está no [`README.md`](README.md).
 
 ## Stack
 
-Go, MariaDB, Supabase Auth (OIDC/JWKS), WebSocket e GitHub Actions.
+Go, PostgreSQL, Supabase Auth (OIDC/JWKS), WebSocket e GitHub Actions.
 
 ## Arquitetura
 
@@ -20,7 +20,7 @@ internal/
   application/       casos de uso e barramento de eventos em processo
   adapters/
     httpserver/      handlers, middleware e WebSocket
-    mariadb/         repositórios (por interfaces do domínio)
+    postgres/        repositórios (por interfaces do domínio)
     oidc/            verificação de tokens
   platform/          configuração e catálogo de erros
 migrations/          migrações SQL versionadas
@@ -38,11 +38,10 @@ O servidor lê variáveis de ambiente. `.env.example` contém exemplos para dese
 | --- | --- | --- |
 | `PORT` | `3333` | Porta do servidor HTTP. |
 | `APP_ENV` | `development` | Controla os padrões de produção e o comportamento local de CORS. |
-| `DB_HOST`, `DB_NAME`, `DB_USER` | nenhum | Configuração de conexão com MariaDB. |
-| `DB_PORT` | `3306` | Porta do MariaDB. |
-| `DB_PASSWORD` | vazio | Senha do MariaDB. |
-| `DB_TLS` | `false` | Habilita TLS para MariaDB. |
-| `DB_TLS_SKIP_VERIFY` | `false` | Desabilita a verificação do certificado do banco; não habilite em produção. |
+| `DB_HOST`, `DB_NAME`, `DB_USER` | nenhum | Configuração de conexão com PostgreSQL. |
+| `DB_PORT` | `5432` | Porta do PostgreSQL. |
+| `DB_PASSWORD` | vazio | Senha do PostgreSQL. |
+| `DB_SSL_MODE` | `disable` localmente, `require` em produção | Modo TLS (`disable`, `require`, `verify-ca` ou `verify-full`). |
 | `OIDC_ISSUER` | nenhum | URL do issuer Supabase Auth, incluindo `/auth/v1`. |
 | `OIDC_AUDIENCE` | `authenticated` | Audience aceita para os tokens. |
 | `AUTH_REQUIRE_VERIFIED_EMAIL` | `true` em produção, senão `false` | Exige a claim superior `email_verified: true`. |
@@ -96,7 +95,7 @@ As escritas publicam eventos com `eventId`, `type`, `version`, `source`, `correl
 A imagem Docker e o Compose são para desenvolvimento local. Em produção, o Render usa o build Go nativo.
 
 1. Copie `.env.example` para `.env` e defina `OIDC_ISSUER` como a URL do issuer de um projeto Supabase (`https://<project-ref>.supabase.co/auth/v1`). As senhas de banco do exemplo são falsas; substitua-as no seu ambiente local.
-2. Inicie o MariaDB e a API:
+2. Inicie o PostgreSQL e a API:
 
    ```bash
    docker compose up --build --detach api
@@ -108,7 +107,7 @@ A imagem Docker e o Compose são para desenvolvimento local. Em produção, o Re
    curl --fail http://localhost:3333/health
    ```
 
-Dados de desenvolvimento opcionais podem ser carregados com `docker compose --profile seed run --rm seed`. O banco é persistido no volume nomeado `mariadb_data`. Origins de loopback são permitidas fora de produção, portanto não é necessário definir `CORS_ORIGINS` para frontends locais.
+Dados de desenvolvimento opcionais podem ser carregados com `docker compose --profile seed run --rm seed`. O banco é persistido no volume nomeado `postgres_data`. Origins de loopback são permitidas fora de produção, portanto não é necessário definir `CORS_ORIGINS` para frontends locais.
 
 O smoke test de Docker exige Docker e `curl`:
 
@@ -146,6 +145,7 @@ Os testes cobrem domínio, aplicação, adaptadores HTTP, OIDC, configuração e
 | [`docs/jobs-redis-queue.md`](docs/jobs-redis-queue.md) | Fila distribuída com Redis |
 | [`docs/jobs-rabbitmq-queue.md`](docs/jobs-rabbitmq-queue.md) | Exchanges, consumers e acknowledgements do RabbitMQ |
 | [`docs/cron.md`](docs/cron.md) | Expressões cron e comportamento de trabalhos agendados |
+| [`docs/aiven-postgres-free-migration.md`](docs/aiven-postgres-free-migration.md) | Fim do MySQL gratuito na Aiven e migração para PostgreSQL Free |
 | [`README.md`](README.md) | Versão em inglês deste README |
 
 ## Decisões de arquitetura
@@ -156,10 +156,11 @@ Os testes cobrem domínio, aplicação, adaptadores HTTP, OIDC, configuração e
 | [0002](docs/adr/0002-external-identity-bound-by-subject.md) | Modelo de identidade |
 | [0003](docs/adr/0003-scope-authorization-and-domain-policy.md) | Autorização por escopo por meio de políticas de domínio |
 | [0004](docs/adr/0004-local-docker-image.md) | Imagem Docker local multi-stage |
+| [0005](docs/adr/0005-postgresql-free-tier.md) | Migrar o banco para PostgreSQL Free |
 
 ## Limitações conhecidas
 
 - A entrega de eventos é best effort até existir um outbox transacional (ADR 0001).
 - A autorização das rotas é aplicada em cada handler; ainda falta uma tabela declarativa de rotas com um teste que a percorra (ADR 0003).
 - Ainda faltam hardening da imagem de produção, varredura automatizada de vulnerabilidades da imagem e execução do smoke test de Docker na CI.
-- O OpenAPI é escrito manualmente; ainda faltam paginação, busca, idempotência, metas de cobertura, testes de integração MariaDB na CI e linters de segurança.
+- O OpenAPI é escrito manualmente; ainda faltam paginação, busca, idempotência, metas de cobertura, testes de integração PostgreSQL na CI e linters de segurança.

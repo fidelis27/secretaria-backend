@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	apperrors "github.com/fidelis27/secretaria-backend/internal/platform/errors"
-	"github.com/go-sql-driver/mysql"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 func TestWriteServiceErrorMapsDatabaseFailures(t *testing.T) {
@@ -19,25 +19,25 @@ func TestWriteServiceErrorMapsDatabaseFailures(t *testing.T) {
 	}{
 		{
 			name:        "duplicate email",
-			err:         fmt.Errorf("create user: %w", &mysql.MySQLError{Number: 1062, Message: "Duplicate entry 'ana@example.com' for key 'users.email'"}),
+			err:         fmt.Errorf("create user: %w", &pgconn.PgError{Code: "23505", Message: "duplicate key value violates unique constraint \"users_email_key\""}),
 			wantStatus:  http.StatusConflict,
 			wantMessage: apperrors.ErrDuplicateEmail.Error(),
 		},
 		{
 			name:        "duplicate membership",
-			err:         fmt.Errorf("create membership: %w", &mysql.MySQLError{Number: 1062, Message: "Duplicate entry 'user-1-group-1' for key 'PRIMARY'"}),
+			err:         fmt.Errorf("create membership: %w", &pgconn.PgError{Code: "23505", Message: "duplicate key value violates unique constraint"}),
 			wantStatus:  http.StatusConflict,
 			wantMessage: apperrors.ErrDuplicateMembership.Error(),
 		},
 		{
 			name:        "foreign key",
-			err:         fmt.Errorf("create enrollment: %w", &mysql.MySQLError{Number: 1452, Message: "Cannot add or update a child row"}),
+			err:         fmt.Errorf("create enrollment: %w", &pgconn.PgError{Code: "23503", Message: "insert or update on table violates foreign key constraint"}),
 			wantStatus:  http.StatusUnprocessableEntity,
 			wantMessage: apperrors.ErrForeignKeyViolation.Error(),
 		},
 		{
 			name:        "database unavailable",
-			err:         fmt.Errorf("ping MariaDB: %w", apperrors.ErrDatabaseUnavailable),
+			err:         fmt.Errorf("ping PostgreSQL: %w", apperrors.ErrDatabaseUnavailable),
 			wantStatus:  http.StatusFailedDependency,
 			wantMessage: apperrors.ErrDatabaseUnavailable.Error(),
 		},

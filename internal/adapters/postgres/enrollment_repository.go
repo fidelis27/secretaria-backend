@@ -1,10 +1,9 @@
-package mariadb
+package postgres
 
 import (
 	"context"
 	"database/sql"
 	"fmt"
-	"strings"
 	"time"
 
 	domainenrollment "github.com/fidelis27/secretaria-backend/internal/domain/enrollment"
@@ -20,7 +19,7 @@ func NewEnrollmentRepository(connection *Connection) EnrollmentRepository {
 
 func (repository EnrollmentRepository) Create(ctx context.Context, entity domainenrollment.Enrollment) error {
 	_, err := repository.connection.database.ExecContext(ctx,
-		`INSERT INTO enrollments (id, student_id, institution_id, status) VALUES (?, ?, ?, ?)`,
+		`INSERT INTO enrollments (id, student_id, institution_id, status) VALUES ($1, $2, $3, $4)`,
 		entity.ID, entity.StudentID, entity.InstitutionID, entity.Status,
 	)
 	if err != nil {
@@ -62,7 +61,7 @@ func (repository EnrollmentRepository) ListByInstitutionIDs(ctx context.Context,
 	if len(institutionIDs) == 0 {
 		return []domainenrollment.Enrollment{}, nil
 	}
-	placeholders := strings.TrimRight(strings.Repeat("?,", len(institutionIDs)), ",")
+	placeholders := postgresPlaceholders(1, len(institutionIDs))
 	args := make([]any, len(institutionIDs))
 	for index, id := range institutionIDs {
 		args[index] = id
@@ -97,7 +96,7 @@ func (repository EnrollmentRepository) FindByID(ctx context.Context, studentID s
 	var suspendedAt *time.Time
 	err := repository.connection.database.QueryRowContext(ctx,
 		`SELECT id, student_id, institution_id, status, suspension_reason, suspended_at
-		 FROM enrollments WHERE id = ? AND student_id = ?`, enrollmentID, studentID,
+		 FROM enrollments WHERE id = $1 AND student_id = $2`, enrollmentID, studentID,
 	).Scan(&entity.ID, &entity.StudentID, &entity.InstitutionID, &entity.Status, &suspensionReason, &suspendedAt)
 	if err == sql.ErrNoRows {
 		return domainenrollment.Enrollment{}, false, nil
@@ -114,7 +113,7 @@ func (repository EnrollmentRepository) FindByID(ctx context.Context, studentID s
 
 func (repository EnrollmentRepository) Suspend(ctx context.Context, studentID string, enrollmentID string, reason string, suspendedAt time.Time) error {
 	result, err := repository.connection.database.ExecContext(ctx,
-		`UPDATE enrollments SET status = 'suspended', suspension_reason = ?, suspended_at = ? WHERE id = ? AND student_id = ? AND status = 'active'`,
+		`UPDATE enrollments SET status = 'suspended', suspension_reason = $1, suspended_at = $2 WHERE id = $3 AND student_id = $4 AND status = 'active'`,
 		reason, suspendedAt, enrollmentID, studentID,
 	)
 	if err != nil {
@@ -132,7 +131,7 @@ func (repository EnrollmentRepository) Suspend(ctx context.Context, studentID st
 
 func (repository EnrollmentRepository) Reopen(ctx context.Context, studentID string, enrollmentID string) error {
 	result, err := repository.connection.database.ExecContext(ctx,
-		`UPDATE enrollments SET status = 'active' WHERE id = ? AND student_id = ? AND status = 'suspended'`,
+		`UPDATE enrollments SET status = 'active' WHERE id = $1 AND student_id = $2 AND status = 'suspended'`,
 		enrollmentID, studentID,
 	)
 	if err != nil {
@@ -156,7 +155,7 @@ func (repository EnrollmentRepository) Transfer(ctx context.Context, studentID s
 	defer transaction.Rollback()
 
 	result, err := transaction.ExecContext(ctx,
-		`UPDATE enrollments SET status = 'transferred' WHERE id = ? AND student_id = ? AND status = 'active'`,
+		`UPDATE enrollments SET status = 'transferred' WHERE id = $1 AND student_id = $2 AND status = 'active'`,
 		enrollmentID, studentID,
 	)
 	if err != nil {
@@ -171,7 +170,7 @@ func (repository EnrollmentRepository) Transfer(ctx context.Context, studentID s
 	}
 
 	if _, err := transaction.ExecContext(ctx,
-		`INSERT INTO enrollments (id, student_id, institution_id, status) VALUES (?, ?, ?, ?)`,
+		`INSERT INTO enrollments (id, student_id, institution_id, status) VALUES ($1, $2, $3, $4)`,
 		destination.ID, destination.StudentID, destination.InstitutionID, destination.Status,
 	); err != nil {
 		return fmt.Errorf("create destination enrollment: %w", err)

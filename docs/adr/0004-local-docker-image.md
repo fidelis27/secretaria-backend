@@ -10,7 +10,7 @@ Accepted.
 
 ## Context
 
-The backend needs a reproducible local environment with MariaDB, migrations, and the API. Production deployment continues to use Render's native Go build and must not be changed by this decision.
+The backend needs a reproducible local environment with PostgreSQL, migrations, and the API. Production deployment continues to use Render's native Go build and must not be changed by this decision.
 
 ## Decision
 

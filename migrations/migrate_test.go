@@ -3,6 +3,7 @@ package migrations
 import (
 	"io/fs"
 	"regexp"
+	"strings"
 	"testing"
 )
 
@@ -48,18 +49,46 @@ func TestNewMigrationsDoNotContainEmailLiterals(t *testing.T) {
 	}
 }
 
+func TestMigrationsDoNotContainMySQLSpecificDDL(t *testing.T) {
+	entries, err := fs.Glob(Files, "*.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range entries {
+		contents, err := Files.ReadFile(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, unsupported := range []string{"ENGINE=InnoDB", "AUTO_INCREMENT", "ON UPDATE CURRENT_TIMESTAMP", "`groups`"} {
+			if strings.Contains(string(contents), unsupported) {
+				t.Errorf("migration %s contains MySQL-specific syntax %q", name, unsupported)
+			}
+		}
+	}
+}
+
 func TestSplitStatementsIgnoresSemicolonsInsideLiteralsAndComments(t *testing.T) {
 	contents := `INSERT INTO audit_events (payload) VALUES ('{"note":"semicolon; inside string"}');
 -- ignore semicolon ; in comments
 INSERT INTO users (name) VALUES ('O''Brien; still one field');
 /* block comment ; with semicolon */
-SELECT 1;`
-
+SELECT 1;
+CREATE FUNCTION set_updated_at() RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    NEW.updated_at = CURRENT_TIMESTAMP;
+    RETURN NEW;
+END;
+$$;
+SELECT 2;`
 	statements := splitStatements(contents)
 	want := []string{
 		"INSERT INTO audit_events (payload) VALUES ('{\"note\":\"semicolon; inside string\"}')",
 		"INSERT INTO users (name) VALUES ('O''Brien; still one field')",
 		"SELECT 1",
+		"CREATE FUNCTION set_updated_at() RETURNS TRIGGER\nLANGUAGE plpgsql\nAS $$\nBEGIN\n    NEW.updated_at = CURRENT_TIMESTAMP;\n    RETURN NEW;\nEND;\n$$",
+		"SELECT 2",
 	}
 	if len(statements) != len(want) {
 		t.Fatalf("splitStatements() returned %d statements, want %d: %#v", len(statements), len(want), statements)

@@ -11,9 +11,9 @@ import (
 
 	"github.com/fidelis27/secretaria-backend/internal/adapters/cronjob"
 	"github.com/fidelis27/secretaria-backend/internal/adapters/httpserver"
-	"github.com/fidelis27/secretaria-backend/internal/adapters/mariadb"
 	"github.com/fidelis27/secretaria-backend/internal/adapters/memoryjob"
 	oidcverifier "github.com/fidelis27/secretaria-backend/internal/adapters/oidc"
+	"github.com/fidelis27/secretaria-backend/internal/adapters/postgres"
 	applicationbootstrap "github.com/fidelis27/secretaria-backend/internal/application/bootstrap"
 	applicationenrollment "github.com/fidelis27/secretaria-backend/internal/application/enrollment"
 	applicationevent "github.com/fidelis27/secretaria-backend/internal/application/event"
@@ -34,7 +34,7 @@ func main() {
 		slog.Error("failed to load configuration", "error", err)
 		os.Exit(1)
 	}
-	database, err := mariadb.Open(appConfig)
+	database, err := postgres.Open(appConfig)
 	if err != nil {
 		slog.Error("failed to open database", "error", err)
 		os.Exit(1)
@@ -44,7 +44,7 @@ func main() {
 		slog.Error("failed to apply database migrations", "error", err)
 		os.Exit(1)
 	}
-	bootstrapService := applicationbootstrap.NewService(mariadb.NewBootstrapRepository(database))
+	bootstrapService := applicationbootstrap.NewService(postgres.NewBootstrapRepository(database))
 	if _, err := bootstrapService.EnsureFirstSuperAdmin(context.Background(), appConfig.BootstrapSuperAdminEmail); err != nil {
 		slog.Error("failed to bootstrap first superadmin", "error", err)
 		os.Exit(1)
@@ -56,20 +56,20 @@ func main() {
 		slog.Error("failed to initialize OIDC verifier", "error", err)
 		os.Exit(1)
 	}
-	institutionRepository := mariadb.NewInstitutionRepository(database)
+	institutionRepository := postgres.NewInstitutionRepository(database)
 	institutionService := applicationinstitution.NewService(institutionRepository)
-	userRepository := mariadb.NewUserRepository(database)
+	userRepository := postgres.NewUserRepository(database)
 	userService := applicationuser.NewService(userRepository)
-	studentRepository := mariadb.NewStudentRepository(database)
+	studentRepository := postgres.NewStudentRepository(database)
 	studentService := applicationstudent.NewService(studentRepository)
-	enrollmentRepository := mariadb.NewEnrollmentRepository(database)
+	enrollmentRepository := postgres.NewEnrollmentRepository(database)
 	enrollmentService := applicationenrollment.NewService(enrollmentRepository)
 	eventBus := applicationevent.NewBus()
-	eventRepository := mariadb.NewEventRepository(database)
+	eventRepository := postgres.NewEventRepository(database)
 	eventService := applicationevent.NewService(eventRepository, eventBus)
-	membershipRepository := mariadb.NewMemberGroupRepository(database)
+	membershipRepository := postgres.NewMemberGroupRepository(database)
 	policy := authorization.NewPolicy(membershipRepository)
-	groupRepository := mariadb.NewGroupRepository(database)
+	groupRepository := postgres.NewGroupRepository(database)
 	groupService := applicationgroup.NewService(groupRepository)
 	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stdout, nil)))
 	var jobQueue *memoryjob.Queue

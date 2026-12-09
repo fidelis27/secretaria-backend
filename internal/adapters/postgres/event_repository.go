@@ -1,11 +1,10 @@
-package mariadb
+package postgres
 
 import (
 	"context"
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"strings"
 	"time"
 
 	domainevent "github.com/fidelis27/secretaria-backend/internal/domain/event"
@@ -27,7 +26,7 @@ func (repository EventRepository) Save(ctx context.Context, event domainevent.Ev
 	defer transaction.Rollback()
 	_, err = transaction.ExecContext(ctx,
 		`INSERT INTO audit_events (event_id, event_type, version, source, correlation_id, occurred_at, payload)
-		 VALUES (?, ?, ?, ?, ?, ?, ?)`,
+		 VALUES ($1, $2, $3, $4, $5, $6, $7)`,
 		event.EventID, event.Type, event.Version, event.Source, event.CorrelationID, event.OccurredAt, event.Payload,
 	)
 	if err != nil {
@@ -35,7 +34,7 @@ func (repository EventRepository) Save(ctx context.Context, event domainevent.Ev
 	}
 	for _, institutionID := range event.InstitutionIDs {
 		if _, err := transaction.ExecContext(ctx,
-			`INSERT INTO audit_event_institutions (event_id, institution_id) VALUES (?, ?)`, event.EventID, institutionID,
+			`INSERT INTO audit_event_institutions (event_id, institution_id) VALUES ($1, $2)`, event.EventID, institutionID,
 		); err != nil {
 			return fmt.Errorf("save event institution scope: %w", err)
 		}
@@ -51,10 +50,10 @@ func (repository EventRepository) List(ctx context.Context, limit int) ([]domain
 		limit = 30
 	}
 	return repository.list(ctx, `SELECT ae.event_id, ae.event_type, ae.version, ae.source, ae.correlation_id, ae.occurred_at, ae.payload,
-		CASE WHEN COUNT(aei.institution_id) = 0 THEN JSON_ARRAY() ELSE JSON_ARRAYAGG(aei.institution_id) END AS institution_ids
+		COALESCE(JSON_AGG(aei.institution_id) FILTER (WHERE aei.institution_id IS NOT NULL), '[]'::json) AS institution_ids
 		FROM audit_events ae LEFT JOIN audit_event_institutions aei ON aei.event_id = ae.event_id
 		GROUP BY ae.event_id, ae.event_type, ae.version, ae.source, ae.correlation_id, ae.occurred_at, ae.payload
-		ORDER BY ae.occurred_at DESC LIMIT ?`, limit)
+		ORDER BY ae.occurred_at DESC LIMIT $1`, limit)
 }
 
 func (repository EventRepository) ListByInstitutionIDs(ctx context.Context, limit int, institutionIDs []string) ([]domainevent.Event, error) {
@@ -64,20 +63,20 @@ func (repository EventRepository) ListByInstitutionIDs(ctx context.Context, limi
 	if limit < 1 || limit > 100 {
 		limit = 30
 	}
-	placeholders := strings.TrimRight(strings.Repeat("?,", len(institutionIDs)), ",")
+	placeholders := postgresPlaceholders(1, len(institutionIDs))
 	args := make([]any, 0, len(institutionIDs)+1)
 	for _, institutionID := range institutionIDs {
 		args = append(args, institutionID)
 	}
 	args = append(args, limit)
 	return repository.list(ctx, `SELECT ae.event_id, ae.event_type, ae.version, ae.source, ae.correlation_id, ae.occurred_at, ae.payload,
-		CASE WHEN COUNT(scope.institution_id) = 0 THEN JSON_ARRAY() ELSE JSON_ARRAYAGG(scope.institution_id) END AS institution_ids
+		COALESCE(JSON_AGG(scope.institution_id) FILTER (WHERE scope.institution_id IS NOT NULL), '[]'::json) AS institution_ids
 		FROM audit_events ae
 		INNER JOIN audit_event_institutions visible ON visible.event_id = ae.event_id
 		LEFT JOIN audit_event_institutions scope ON scope.event_id = ae.event_id
 		WHERE visible.institution_id IN (`+placeholders+`)
 		GROUP BY ae.event_id, ae.event_type, ae.version, ae.source, ae.correlation_id, ae.occurred_at, ae.payload
-		ORDER BY ae.occurred_at DESC LIMIT ?`, args...)
+		ORDER BY ae.occurred_at DESC LIMIT $`+fmt.Sprint(len(institutionIDs)+1), args...)
 }
 
 func (repository EventRepository) list(ctx context.Context, query string, args ...any) ([]domainevent.Event, error) {

@@ -1,10 +1,8 @@
-package mariadb
+package postgres
 
 import (
 	"context"
 	"fmt"
-	"strings"
-
 	"github.com/fidelis27/secretaria-backend/internal/domain/institution"
 )
 
@@ -18,7 +16,7 @@ func NewInstitutionRepository(connection *Connection) InstitutionRepository {
 
 func (repository InstitutionRepository) Create(ctx context.Context, entity institution.Institution) error {
 	_, err := repository.connection.database.ExecContext(ctx,
-		`INSERT INTO institutions (id, name, cnpj, status) VALUES (?, ?, NULLIF(?, ''), ?)`,
+		`INSERT INTO institutions (id, name, cnpj, status) VALUES ($1, $2, NULLIF($3, ''), $4)`,
 		entity.ID, entity.Name, entity.CNPJ, entity.Status,
 	)
 	if err != nil {
@@ -54,7 +52,7 @@ func (repository InstitutionRepository) ListByIDs(ctx context.Context, ids []str
 	if len(ids) == 0 {
 		return []institution.Institution{}, nil
 	}
-	placeholders := strings.TrimRight(strings.Repeat("?,", len(ids)), ",")
+	placeholders := postgresPlaceholders(1, len(ids))
 	args := make([]any, len(ids))
 	for index, id := range ids {
 		args[index] = id

@@ -1,13 +1,12 @@
-package mariadb
+package postgres
 
 import (
 	"context"
 	"database/sql"
 	"errors"
 	"fmt"
-	"strings"
 
-	"github.com/go-sql-driver/mysql"
+	"github.com/jackc/pgx/v5/pgconn"
 
 	domainauthorization "github.com/fidelis27/secretaria-backend/internal/domain/authorization"
 	domaingroup "github.com/fidelis27/secretaria-backend/internal/domain/group"
@@ -17,7 +16,7 @@ type GroupRepository struct {
 	connection *Connection
 }
 
-const groupsTable = "`groups`"
+const groupsTable = `"groups"`
 
 func NewGroupRepository(connection *Connection) GroupRepository {
 	return GroupRepository{connection: connection}
@@ -25,7 +24,7 @@ func NewGroupRepository(connection *Connection) GroupRepository {
 
 func (repository GroupRepository) Create(ctx context.Context, entity domaingroup.Group) error {
 	_, err := repository.connection.database.ExecContext(ctx,
-		"INSERT INTO "+groupsTable+" (id, institution_id, name) VALUES (?, ?, ?)", entity.ID, entity.InstitutionID, entity.Name,
+		"INSERT INTO "+groupsTable+" (id, institution_id, name) VALUES ($1, $2, $3)", entity.ID, entity.InstitutionID, entity.Name,
 	)
 	if err != nil {
 		return fmt.Errorf("create group: %w", err)
@@ -44,7 +43,7 @@ func (repository GroupRepository) ListByInstitutionIDs(ctx context.Context, inst
 	if len(institutionIDs) == 0 {
 		return []domaingroup.Group{}, nil
 	}
-	placeholders := strings.TrimRight(strings.Repeat("?,", len(institutionIDs)), ",")
+	placeholders := postgresPlaceholders(1, len(institutionIDs))
 	args := make([]any, len(institutionIDs))
 	for index, institutionID := range institutionIDs {
 		args[index] = institutionID
@@ -83,7 +82,7 @@ func (repository GroupRepository) FindByID(ctx context.Context, id string) (doma
 		`SELECT g.id, g.institution_id, g.name, i.name
 FROM `+groupsTable+` g
 INNER JOIN institutions i ON i.id = g.institution_id
-WHERE g.id = ?`, id,
+WHERE g.id = $1`, id,
 	).Scan(&entity.ID, &entity.InstitutionID, &entity.Name, &entity.InstitutionName)
 	if err == sql.ErrNoRows {
 		return domaingroup.Group{}, false, nil
@@ -96,7 +95,7 @@ WHERE g.id = ?`, id,
 
 func (repository GroupRepository) AddMembership(ctx context.Context, membership domaingroup.Membership) (domaingroup.Membership, error) {
 	_, err := repository.connection.database.ExecContext(ctx,
-		`INSERT INTO member_groups (user_id, group_id, role) VALUES (?, ?, ?)`, membership.UserID, membership.GroupID, membership.Role,
+		`INSERT INTO member_groups (user_id, group_id, role) VALUES ($1, $2, $3)`, membership.UserID, membership.GroupID, membership.Role,
 	)
 	if err != nil {
 		return domaingroup.Membership{}, fmt.Errorf("create membership: %w", err)
@@ -113,7 +112,7 @@ func (repository GroupRepository) ListMemberships(ctx context.Context, groupID s
 FROM member_groups mg
 INNER JOIN ` + groupsTable + ` g ON g.id = mg.group_id
 INNER JOIN users u ON u.id = mg.user_id
-WHERE mg.group_id = ? ORDER BY u.name, mg.user_id`
+WHERE mg.group_id = $1 ORDER BY u.name, mg.user_id`
 	rows, err := repository.connection.database.QueryContext(ctx, query, groupID)
 	if err != nil {
 		return nil, fmt.Errorf("list memberships: %w", err)
@@ -156,7 +155,7 @@ func (repository GroupRepository) UpdateMembershipRole(ctx context.Context, grou
 	}
 
 	if _, err := transaction.ExecContext(ctx,
-		`UPDATE member_groups SET role = ? WHERE group_id = ? AND user_id = ?`,
+		`UPDATE member_groups SET role = $1 WHERE group_id = $2 AND user_id = $3`,
 		role, groupID, userID,
 	); err != nil {
 		return domaingroup.Membership{}, fmt.Errorf("update membership role: %w", err)
@@ -194,7 +193,7 @@ func (repository GroupRepository) RemoveMembership(ctx context.Context, groupID 
 	}
 
 	result, err := transaction.ExecContext(ctx,
-		`DELETE FROM member_groups WHERE group_id = ? AND user_id = ?`,
+		`DELETE FROM member_groups WHERE group_id = $1 AND user_id = $2`,
 		groupID, userID,
 	)
 	if err != nil {
@@ -218,7 +217,7 @@ func (repository GroupRepository) ListCandidates(ctx context.Context, groupID st
 FROM users u
 WHERE u.status = 'active'
 AND NOT EXISTS (
-	SELECT 1 FROM member_groups mg WHERE mg.group_id = ? AND mg.user_id = u.id
+	SELECT 1 FROM member_groups mg WHERE mg.group_id = $1 AND mg.user_id = u.id
 )
 ORDER BY u.name, u.id`, groupID)
 	if err != nil {
@@ -250,7 +249,7 @@ func (repository GroupRepository) loadMembership(ctx context.Context, querier me
 FROM member_groups mg
 INNER JOIN `+groupsTable+` g ON g.id = mg.group_id
 INNER JOIN users u ON u.id = mg.user_id
-WHERE mg.group_id = ? AND mg.user_id = ?`, groupID, userID).
+WHERE mg.group_id = $1 AND mg.user_id = $2`, groupID, userID).
 		Scan(&membership.UserID, &membership.GroupID, &membership.InstitutionID, &membership.Role, &membership.UserName, &membership.UserEmail)
 	if err == sql.ErrNoRows {
 		return domaingroup.Membership{}, domaingroup.ErrMembershipNotFound
@@ -264,7 +263,7 @@ WHERE mg.group_id = ? AND mg.user_id = ?`, groupID, userID).
 func (repository GroupRepository) loadMembershipRole(ctx context.Context, transaction *sql.Tx, groupID string, userID string) (domainauthorization.Role, error) {
 	var role domainauthorization.Role
 	err := transaction.QueryRowContext(ctx,
-		`SELECT role FROM member_groups WHERE group_id = ? AND user_id = ? FOR UPDATE`,
+		`SELECT role FROM member_groups WHERE group_id = $1 AND user_id = $2 FOR UPDATE`,
 		groupID, userID,
 	).Scan(&role)
 	if err == sql.ErrNoRows {
@@ -279,7 +278,7 @@ func (repository GroupRepository) loadMembershipRole(ctx context.Context, transa
 func (repository GroupRepository) hasAnotherAdmin(ctx context.Context, transaction *sql.Tx, groupID string, excludedUserID string) (bool, error) {
 	var count int
 	if err := transaction.QueryRowContext(ctx,
-		`SELECT COUNT(*) FROM member_groups WHERE group_id = ? AND role = 'admin' AND user_id <> ?`,
+		`SELECT COUNT(*) FROM member_groups WHERE group_id = $1 AND role = 'admin' AND user_id <> $2`,
 		groupID, excludedUserID,
 	).Scan(&count); err != nil {
 		return false, fmt.Errorf("count group admins: %w", err)
@@ -288,8 +287,8 @@ func (repository GroupRepository) hasAnotherAdmin(ctx context.Context, transacti
 }
 
 func isDuplicateGroupName(err error) bool {
-	var mysqlErr *mysql.MySQLError
-	return errors.As(err, &mysqlErr) && mysqlErr.Number == 1062 && strings.Contains(strings.ToLower(err.Error()), "institution_id")
+	var postgresErr *pgconn.PgError
+	return errors.As(err, &postgresErr) && postgresErr.Code == "23505" && postgresErr.ConstraintName == "uq_groups_institution_name"
 }
 
 var _ domaingroup.Repository = GroupRepository{}

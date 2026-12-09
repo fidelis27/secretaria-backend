@@ -1,0 +1,45 @@
+# Migração do Aiven MySQL Free para PostgreSQL Free
+
+## Decisão
+
+O plano gratuito do Aiven for MySQL será encerrado em **21 de dezembro de 2026**. O destino escolhido é o **Aiven for PostgreSQL Free**; este plano de trabalho não inclui upgrade pago.
+
+Segundo a documentação oficial do Aiven, o PostgreSQL Free não exige cartão e não tem prazo de expiração. Seus limites incluem nó único, 1 CPU, 1 GB de RAM, 1 GB de disco, máximo de 20 conexões, sem SLA de 99,99%. Serviços gratuitos podem ser desligados quando ficam sem atividade contínua e podem ser ligados novamente. Confirme disponibilidade e elegibilidade na conta antes de iniciar.
+
+Referências oficiais:
+
+- [Opções para o fim do Aiven MySQL Free](https://aiven.io/docs/products/mysql/howto/mysql-free-tier-migration-options)
+- [Limites do Aiven PostgreSQL Free](https://aiven.io/docs/products/postgresql/concepts/pg-free-tier)
+- [Migração MySQL para PostgreSQL com pgloader](https://aiven.io/docs/products/mysql/howto/migrate-to-postgresql)
+
+## Impacto no backend
+
+O projeto usava driver, placeholders SQL e migrations específicos de MariaDB. O suporte PostgreSQL muda esses componentes e o ambiente Docker local. Alterar apenas o host e a porta não é suficiente.
+
+O backend usa pool limitado a 10 conexões para deixar espaço dentro do limite de 20 conexões do plano gratuito. A aplicação usa `DB_SSL_MODE=require` em produção.
+
+## Sequência segura
+
+1. **Criar o serviço PostgreSQL Free** no Console Aiven e guardar os dados de conexão em variáveis seguras do Render. Não coloque credenciais no repositório, issue ou logs.
+2. **Fazer backup do MySQL** e validar que o arquivo pode ser lido. Não desligue nem apague o serviço atual.
+3. **Testar a conversão numa cópia** com `pgloader`; conferir tabelas, constraints e contagens de linhas.
+4. **Planejar uma janela de corte.** Para evitar perder escritas entre exportação e troca do backend, suspenda temporariamente as operações que escrevem no banco e faça a carga final.
+5. **Preservar `schema_migrations`.** O backend precisa dessa tabela para reconhecer as migrations já executadas. Confira que os nomes e versões migraram antes de iniciar a nova versão da API.
+6. **Configurar e implantar** o backend PostgreSQL em staging ou com acesso controlado. As variáveis usadas são `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` e `DB_SSL_MODE=require`.
+7. **Validar** `GET /health`, login, criação/leitura de instituição, estudante, matrícula, grupo, autorização por instituição e histórico de eventos.
+8. **Retomar as escritas** somente após validar dados e fluxos. Mantenha o MySQL e o backup até confirmar a aplicação em PostgreSQL.
+
+## Usar pgloader com segurança
+
+Aiven recomenda `pgloader` e exige TLS nas conexões dos serviços. Teste primeiro com uma cópia dos dados e siga a documentação oficial. As URLs de conexão contêm credenciais: evite colocá-las diretamente na linha de comando, pois podem ficar visíveis no histórico ou na lista de processos. Use um arquivo local protegido, fora do Git, e remova-o após a migração.
+
+As colunas booleanas MySQL (`TINYINT(1)`) devem ser convertidas para booleanas PostgreSQL, conforme as regras de conversão do Aiven. Verifique a coluna `super_admin` e os valores `NULL` de datas antes da carga.
+
+Não execute a API contra o novo banco antes de a carga de dados e a tabela `schema_migrations` estarem prontas. O processo de deploy não substitui backup, teste de restauração ou reconciliação de dados.
+
+## Verificação do destino gratuito
+
+- Espaço usado menor que 1 GB, com margem para crescimento e backups.
+- Até 20 conexões simultâneas; uma única instância da API usa no máximo 10 pelo pool.
+- Atividade necessária para evitar desligamento por inatividade.
+- Sem SLA de 99,99%; manter backup exportado e plano de restauração independente.

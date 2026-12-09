@@ -109,4 +109,4 @@ Cron creates Redis tasks at a schedule. Cron can run from inside the server or i
 
 ## When to use Redis
 
-Use Redis when the project needs multiple workers, fast queues and horizontal scaling more than transactional SQL coupling. If jobs must be committed atomically with a MariaDB write, use the outbox pattern before treating Redis as the source of truth.
+Use Redis when the project needs multiple workers, fast queues and horizontal scaling more than transactional SQL coupling. If jobs must be committed atomically with a PostgreSQL write, use the outbox pattern before treating Redis as the source of truth.

@@ -19,7 +19,7 @@ func (stub healthCheckerStub) Check(context.Context) error {
 }
 
 func TestHealthHandlerReturns503WhenUnhealthy(t *testing.T) {
-	handler := healthHandler(apphealth.NewService(healthCheckerStub{err: errors.New("ping MariaDB: connection refused")}))
+	handler := healthHandler(apphealth.NewService(healthCheckerStub{err: errors.New("ping PostgreSQL: connection refused")}))
 	recorder := httptest.NewRecorder()
 
 	handler.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/health", nil))

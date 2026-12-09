@@ -15,8 +15,7 @@ type Config struct {
 	DBName                   string
 	DBUser                   string
 	DBPass                   string
-	DBTLS                    bool
-	DBTLSSkipVerify          bool
+	DBSSLMode                string
 	OIDCIssuer               string
 	OIDCAudience             string
 	AuthRequireVerifiedEmail bool
@@ -35,20 +34,20 @@ func Load() (Config, error) {
 		return Config{}, err
 	}
 
-	dbPort, err := envInt("DB_PORT", 3306)
+	dbPort, err := envInt("DB_PORT", 5432)
 	if err != nil {
 		return Config{}, err
 	}
 
-	dbTLS, err := envBool("DB_TLS", false)
-	if err != nil {
-		return Config{}, err
-	}
-	dbTLSSkipVerify, err := envBool("DB_TLS_SKIP_VERIFY", false)
-	if err != nil {
-		return Config{}, err
-	}
 	appEnv := envString("APP_ENV", "development")
+	defaultSSLMode := "disable"
+	if strings.EqualFold(appEnv, "production") {
+		defaultSSLMode = "require"
+	}
+	dbSSLMode := strings.ToLower(envString("DB_SSL_MODE", defaultSSLMode))
+	if dbSSLMode != "disable" && dbSSLMode != "require" && dbSSLMode != "verify-ca" && dbSSLMode != "verify-full" {
+		return Config{}, fmt.Errorf("DB_SSL_MODE must be one of disable, require, verify-ca, or verify-full")
+	}
 	authRequireVerifiedEmail, err := envBool("AUTH_REQUIRE_VERIFIED_EMAIL", strings.EqualFold(appEnv, "production"))
 	if err != nil {
 		return Config{}, err
@@ -87,8 +86,7 @@ func Load() (Config, error) {
 		DBName:                   os.Getenv("DB_NAME"),
 		DBUser:                   os.Getenv("DB_USER"),
 		DBPass:                   os.Getenv("DB_PASSWORD"),
-		DBTLS:                    dbTLS,
-		DBTLSSkipVerify:          dbTLSSkipVerify,
+		DBSSLMode:                dbSSLMode,
 		OIDCIssuer:               os.Getenv("OIDC_ISSUER"),
 		OIDCAudience:             envString("OIDC_AUDIENCE", "authenticated"),
 		AuthRequireVerifiedEmail: authRequireVerifiedEmail,
