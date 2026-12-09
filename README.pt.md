@@ -49,6 +49,11 @@ O servidor lê variáveis de ambiente. `.env.example` contém exemplos para dese
 | `RATE_LIMIT_PER_MINUTE` | `120` | Capacidade e taxa de reposição do bucket por usuário ou IP. |
 | `CORS_ORIGINS` | vazio | Origins permitidas separadas por vírgula; configure explicitamente em produção. |
 | `BOOTSTRAP_SUPER_ADMIN_EMAIL` | vazio | Conta promovida ou criada somente quando não existe superadmin local. |
+| `JOB_QUEUE_ENABLED` | `false` | Habilita a fila em memória e o scheduler cron do processo. Jobs são perdidos ao reiniciar. |
+| `JOB_QUEUE_WORKERS` | `2` | Número de workers da fila em memória. |
+| `JOB_QUEUE_BUFFER` | `100` | Quantidade máxima de jobs armazenados em memória. |
+| `JOB_CRON_SCHEDULE` | `0 * * * *` | Expressão cron dos jobs agendados de demonstração. |
+| `JOB_CRON_TIMEZONE` | `UTC` | Timezone usado pelo scheduler cron. |
 
 ## Autenticação
 

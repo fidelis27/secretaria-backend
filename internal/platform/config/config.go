@@ -22,6 +22,11 @@ type Config struct {
 	AuthRequireVerifiedEmail bool
 	RateLimitPerMinute       int
 	BootstrapSuperAdminEmail string
+	JobQueueEnabled          bool
+	JobQueueWorkers          int
+	JobQueueBuffer           int
+	JobCronSchedule          string
+	JobCronTimezone          string
 }
 
 func Load() (Config, error) {
@@ -55,6 +60,24 @@ func Load() (Config, error) {
 	if rateLimitPerMinute < 1 {
 		return Config{}, fmt.Errorf("RATE_LIMIT_PER_MINUTE must be greater than zero")
 	}
+	jobQueueEnabled, err := envBool("JOB_QUEUE_ENABLED", false)
+	if err != nil {
+		return Config{}, err
+	}
+	jobQueueWorkers, err := envInt("JOB_QUEUE_WORKERS", 2)
+	if err != nil {
+		return Config{}, err
+	}
+	if jobQueueWorkers < 1 {
+		return Config{}, fmt.Errorf("JOB_QUEUE_WORKERS must be greater than zero")
+	}
+	jobQueueBuffer, err := envInt("JOB_QUEUE_BUFFER", 100)
+	if err != nil {
+		return Config{}, err
+	}
+	if jobQueueBuffer < 1 {
+		return Config{}, fmt.Errorf("JOB_QUEUE_BUFFER must be greater than zero")
+	}
 
 	return Config{
 		Port:                     port,
@@ -71,6 +94,11 @@ func Load() (Config, error) {
 		AuthRequireVerifiedEmail: authRequireVerifiedEmail,
 		RateLimitPerMinute:       rateLimitPerMinute,
 		BootstrapSuperAdminEmail: strings.TrimSpace(os.Getenv("BOOTSTRAP_SUPER_ADMIN_EMAIL")),
+		JobQueueEnabled:          jobQueueEnabled,
+		JobQueueWorkers:          jobQueueWorkers,
+		JobQueueBuffer:           jobQueueBuffer,
+		JobCronSchedule:          strings.TrimSpace(envString("JOB_CRON_SCHEDULE", "0 * * * *")),
+		JobCronTimezone:          strings.TrimSpace(envString("JOB_CRON_TIMEZONE", "UTC")),
 	}, nil
 }
 

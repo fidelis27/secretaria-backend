@@ -9,8 +9,10 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/fidelis27/secretaria-backend/internal/adapters/cronjob"
 	"github.com/fidelis27/secretaria-backend/internal/adapters/httpserver"
 	"github.com/fidelis27/secretaria-backend/internal/adapters/mariadb"
+	"github.com/fidelis27/secretaria-backend/internal/adapters/memoryjob"
 	oidcverifier "github.com/fidelis27/secretaria-backend/internal/adapters/oidc"
 	applicationbootstrap "github.com/fidelis27/secretaria-backend/internal/application/bootstrap"
 	applicationenrollment "github.com/fidelis27/secretaria-backend/internal/application/enrollment"
@@ -18,6 +20,7 @@ import (
 	applicationgroup "github.com/fidelis27/secretaria-backend/internal/application/group"
 	"github.com/fidelis27/secretaria-backend/internal/application/health"
 	applicationinstitution "github.com/fidelis27/secretaria-backend/internal/application/institution"
+	applicationjob "github.com/fidelis27/secretaria-backend/internal/application/job"
 	applicationstudent "github.com/fidelis27/secretaria-backend/internal/application/student"
 	applicationuser "github.com/fidelis27/secretaria-backend/internal/application/user"
 	"github.com/fidelis27/secretaria-backend/internal/domain/authorization"
@@ -69,6 +72,32 @@ func main() {
 	groupRepository := mariadb.NewGroupRepository(database)
 	groupService := applicationgroup.NewService(groupRepository)
 	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stdout, nil)))
+	var jobQueue *memoryjob.Queue
+	var jobScheduler *cronjob.Scheduler
+	if appConfig.JobQueueEnabled {
+		jobQueue = memoryjob.New(appConfig.JobQueueBuffer, appConfig.JobQueueWorkers)
+		jobQueue.Register("demo.log", applicationjob.LogProcessor{})
+		jobQueue.Start(context.Background())
+
+		var err error
+		jobScheduler, err = cronjob.New(appConfig.JobCronTimezone)
+		if err != nil {
+			jobQueue.Stop()
+			slog.Error("failed to load job cron timezone", "timezone", appConfig.JobCronTimezone, "error", err)
+			os.Exit(1)
+		}
+		if err := jobScheduler.Start(appConfig.JobCronSchedule, jobQueue); err != nil {
+			jobQueue.Stop()
+			slog.Error("failed to start job cron schedule", "schedule", appConfig.JobCronSchedule, "error", err)
+			os.Exit(1)
+		}
+		slog.Info("memory job queue and cron scheduler started",
+			"workers", appConfig.JobQueueWorkers,
+			"buffer", appConfig.JobQueueBuffer,
+			"schedule", appConfig.JobCronSchedule,
+			"timezone", appConfig.JobCronTimezone,
+		)
+	}
 	server := httpserver.New(address, health.NewService(database), institutionService, userService, studentService, enrollmentService, eventService, eventBus, groupService, policy, identityVerifier, appConfig.AuthRequireVerifiedEmail, appConfig.RateLimitPerMinute)
 	slog.Info("server listening", "address", address)
 	shutdownSignal, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -82,6 +111,12 @@ func main() {
 	case err := <-serverErrors:
 		if err != nil {
 			slog.Error("server stopped unexpectedly", "error", err)
+			if jobScheduler != nil {
+				<-jobScheduler.Stop().Done()
+			}
+			if jobQueue != nil {
+				jobQueue.Stop()
+			}
 			os.Exit(1)
 		}
 	case <-shutdownSignal.Done():
@@ -90,6 +125,12 @@ func main() {
 		if err := server.Shutdown(shutdownContext); err != nil {
 			slog.Error("graceful shutdown failed", "error", err)
 			os.Exit(1)
+		}
+		if jobScheduler != nil {
+			<-jobScheduler.Stop().Done()
+		}
+		if jobQueue != nil {
+			jobQueue.Stop()
 		}
 		if err := <-serverErrors; err != nil {
 			slog.Error("server stopped during shutdown", "error", err)
