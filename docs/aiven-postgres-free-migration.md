@@ -43,3 +43,18 @@ Não execute a API contra o novo banco antes de a carga de dados e a tabela `sch
 - Até 20 conexões simultâneas; uma única instância da API usa no máximo 10 pelo pool.
 - Atividade necessária para evitar desligamento por inatividade.
 - Sem SLA de 99,99%; manter backup exportado e plano de restauração independente.
+
+## Estado confirmado em 21 de dezembro de 2026
+
+- O serviço PostgreSQL Free `pg-12207f21` foi criado no plano `Free-1-1gb` e está no estado `Powered off`.
+- O serviço MySQL antigo `mysql-184b9cd0` também está `Powered off`.
+- O Console Aiven bloqueia ligar o MySQL Free aposentado e informa que não existem planos Free do MySQL: é necessário usar um plano pago ou migrar os dados.
+- A página de backups do MySQL ainda lista snapshots:
+  - dois backups completos confirmados no Console;
+  - último backup em 30/11/2026 às 15:50 UTC;
+  - backup anterior em 29/11/2026 às 15:50 UTC;
+  - aproximadamente 838 MB armazenados no total.
+- Não foi iniciado e confirmado um método gratuito de restauração ou exportação desses snapshots.
+- Não executar `pgloader`, alterar credenciais do Render ou remover o MySQL antes de haver uma cópia restaurável dos dados e uma validação completa.
+
+Neste estado, o bloqueio principal não é técnico no backend — a preparação PostgreSQL já está mergeada — mas a obtenção gratuita e verificável dos dados do MySQL antigo.
