@@ -58,3 +58,15 @@ Não execute a API contra o novo banco antes de a carga de dados e a tabela `sch
 - Não executar `pgloader`, alterar credenciais do Render ou remover o MySQL antes de haver uma cópia restaurável dos dados e uma validação completa.
 
 Neste estado, o bloqueio principal não é técnico no backend — a preparação PostgreSQL já está mergeada — mas a obtenção gratuita e verificável dos dados do MySQL antigo.
+
+## Estado após o prazo oficial
+
+A documentação oficial da Aiven afirma que, em 21/12/2026, os serviços MySQL Free restantes são desligados e seus dados e backups são excluídos. Depois da retirada dos serviços, não há um fluxo confirmado de recuperação automática de dados pelo plano gratuito.
+
+Os snapshots visíveis antes do prazo não comprovam que os dados continuarão disponíveis ou que podem ser exportados sem restaurar um serviço pago. Não tentar transformar a existência de backups em uma garantia de recuperação.
+
+Como o usuário não deseja pagar, não há uma próxima ação do backend que possa recuperar os dados sem uma fonte externa do MySQL. Opções válidas são:
+
+1. verificar se o usuário possui outro dump, backup local ou cópia do banco;
+2. aceitar migrar somente o esquema e criar dados novos no PostgreSQL;
+3. revisar uma opção paga, apenas se o usuário alterar explicitamente a decisão de não pagar.
