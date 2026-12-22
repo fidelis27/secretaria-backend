@@ -54,7 +54,11 @@ Não execute a API contra o novo banco antes de a carga de dados e a tabela `sch
   - último backup em 30/11/2026 às 15:50 UTC;
   - backup anterior em 29/11/2026 às 15:50 UTC;
   - aproximadamente 838 MB armazenados no total.
-- Não foi iniciado e confirmado um método gratuito de restauração ou exportação desses snapshots.
+- Esses snapshots são backups mantidos pela Aiven, não arquivos `mysqldump` já exportados para o computador.
+- Não foi confirmado se o backup pode ser transformado em serviço PostgreSQL ou exportado gratuitamente após o prazo.
+- A operação oficial para criar uma cópia de um backup é **Fork service**. Ela exige escolher o backup ou ponto no tempo, o nome, a nuvem e o plano do novo serviço.
+- `Fork service` não substitui uma exportação local e não foi confirmado como gratuito ou como disponível para recuperação após a desativação do Free.
+- Não foi iniciado e confirmado um método de restauração ou exportação desses snapshots.
 - Não executar `pgloader`, alterar credenciais do Render ou remover o MySQL antes de haver uma cópia restaurável dos dados e uma validação completa.
 
 Neste estado, o bloqueio principal não é técnico no backend — a preparação PostgreSQL já está mergeada — mas a obtenção gratuita e verificável dos dados do MySQL antigo.
