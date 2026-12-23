@@ -18,7 +18,7 @@ O projeto usava driver, placeholders SQL e migrations específicos de MariaDB. O
 
 O backend usa pool limitado a 10 conexões para deixar espaço dentro do limite de 20 conexões do plano gratuito. A aplicação usa `DB_SSL_MODE=require` em produção.
 
-## Sequência segura
+## Sequência da migração integral (não escolhida)
 
 1. **Criar o serviço PostgreSQL Free** no Console Aiven e guardar os dados de conexão em variáveis seguras do Render. Não coloque credenciais no repositório, issue ou logs.
 2. **Fazer backup do MySQL** e validar que o arquivo pode ser lido. Não desligue nem apague o serviço atual.
@@ -55,22 +55,27 @@ Não execute a API contra o novo banco antes de a carga de dados e a tabela `sch
   - backup anterior em 29/11/2026 às 15:50 UTC;
   - aproximadamente 838 MB armazenados no total.
 - Esses snapshots são backups mantidos pela Aiven, não arquivos `mysqldump` já exportados para o computador.
-- Não foi confirmado se o backup pode ser transformado em serviço PostgreSQL ou exportado gratuitamente após o prazo.
-- A operação oficial para criar uma cópia de um backup é **Fork service**. Ela exige escolher o backup ou ponto no tempo, o nome, a nuvem e o plano do novo serviço.
-- `Fork service` não substitui uma exportação local e não foi confirmado como gratuito ou como disponível para recuperação após a desativação do Free.
+- A interface de **Fork service** foi inspecionada em 23/12/2026. A Aiven informou: “Forking is not available on free tier plans.”
+- O Console também informou que o trial da plataforma terminou e pediu dados de cobrança.
+- Não há opção de baixar um dump SQL nessa página de backups. A existência dos snapshots não fornece, por si só, uma cópia exportável.
 - Não foi iniciado e confirmado um método de restauração ou exportação desses snapshots.
 - Não executar `pgloader`, alterar credenciais do Render ou remover o MySQL antes de haver uma cópia restaurável dos dados e uma validação completa.
 
-Neste estado, o bloqueio principal não é técnico no backend — a preparação PostgreSQL já está mergeada — mas a obtenção gratuita e verificável dos dados do MySQL antigo.
+O bloqueio para uma migração integral é obter gratuitamente uma cópia restaurável dos dados do MySQL antigo. A preparação PostgreSQL do backend já está mergeada.
 
 ## Estado após o prazo oficial
 
-A documentação oficial da Aiven afirma que, em 21/12/2026, os serviços MySQL Free restantes são desligados e seus dados e backups são excluídos. Depois da retirada dos serviços, não há um fluxo confirmado de recuperação automática de dados pelo plano gratuito.
+A documentação oficial da Aiven afirma que, em 21/12/2026, os serviços MySQL Free restantes seriam desligados e seus dados e backups excluídos. Em 23/12/2026, porém, a página Backups ainda exibia configuração de backup, 838 MB armazenados, backup mais recente “23 days ago”, mais antigo “25 days ago” e um snapshot completo visível de 279,5 MiB, datado de 30/11/2026 às 15:50 UTC.
 
-Os snapshots visíveis antes do prazo não comprovam que os dados continuarão disponíveis ou que podem ser exportados sem restaurar um serviço pago. Não tentar transformar a existência de backups em uma garantia de recuperação.
+Essa visibilidade não comprova que os dados possam ser exportados ou restaurados sem custo. Ao inspecionar **Fork service**, a Aiven informou que forks não estão disponíveis em planos Free; nenhum fork foi criado e nenhuma cobrança ou alteração de plano foi feita.
 
-Como o usuário não deseja pagar, não há uma próxima ação do backend que possa recuperar os dados sem uma fonte externa do MySQL. Opções válidas são:
+## Decisão operacional confirmada em 23 de dezembro de 2026
 
-1. verificar se o usuário possui outro dump, backup local ou cópia do banco;
-2. aceitar migrar somente o esquema e criar dados novos no PostgreSQL;
-3. revisar uma opção paga, apenas se o usuário alterar explicitamente a decisão de não pagar.
+O usuário confirmou a migração **schema-only**, sem importar os dados históricos do MySQL. O caminho aprovado é aplicar as migrations PostgreSQL do repositório a um banco PostgreSQL vazio e inicializar os dados necessários novamente.
+
+- Não executar `pgloader` nem importar dados do MySQL antigo.
+- Os registros históricos do MySQL não estarão no PostgreSQL; os dados necessários deverão ser recriados.
+- A migração do esquema e a alteração de configuração/deploy de produção ainda não foram executadas por esta decisão.
+- Antes de aplicar migrations em produção, verificar se o PostgreSQL de destino já contém dados e fazer backup do destino. Não limpar nem recriar um banco existente.
+- Validar a API e preparar os dados iniciais necessários antes de direcionar tráfego de produção ao PostgreSQL.
+- Não adicionar dados de conexão ou credenciais ao repositório. Não fazer upgrade nem iniciar serviço pago.
