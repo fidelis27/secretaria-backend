@@ -9,7 +9,7 @@ services:
       - key: APP_ENV
         value: production
       - key: DB_HOST
-        sync: false
+        value: pg-12207f21-thiago-d5c4.a.aivencloud.com
       - key: DB_PORT
         value: "28159"
       - key: DB_NAME

@@ -79,7 +79,7 @@ O usuário confirmou a migração **schema-only**, sem importar os dados histór
 - Os registros históricos do MySQL não estarão no PostgreSQL; os dados necessários deverão ser recriados.
 - A migração do esquema e a alteração de configuração/deploy de produção ainda não foram executadas por esta decisão.
 - Os logs do Render em 23/12/2026 mostram `DB_HOST` apontando para o host MySQL aposentado (`mysql-184b9cd0-...`), que falha na resolução DNS; por isso o backend não inicia e a tela de estudantes mostra o backend offline.
-- O host PostgreSQL mostrado no Console é `pg-12207f21-thiago-d5c4.a.aivencloud.com`, na porta `28159`. Atualize `DB_HOST`, `DB_PORT` e a senha do serviço PostgreSQL nas variáveis do Render; não use a senha antiga do MySQL.
+- O host PostgreSQL mostrado no Console é `pg-12207f21-thiago-d5c4.a.aivencloud.com`, na porta `28159`; esses valores estão no `render.yaml`. Sincronize essa configuração no Render e confirme `DB_NAME=defaultdb`, `DB_USER=avnadmin`, `DB_SSL_MODE=require` e que `DB_PASSWORD` contém a senha do PostgreSQL, não a do MySQL.
 - Antes de aplicar migrations em produção, verificar se o PostgreSQL de destino já contém dados e fazer backup do destino. Não limpar nem recriar um banco existente.
 - Validar a API e preparar os dados iniciais necessários antes de direcionar tráfego de produção ao PostgreSQL.
 - Não adicionar dados de conexão ou credenciais ao repositório. Não fazer upgrade nem iniciar serviço pago.
