@@ -18,6 +18,8 @@ O projeto usava driver, placeholders SQL e migrations específicos de MariaDB. O
 
 O backend usa pool limitado a 10 conexões para deixar espaço dentro do limite de 20 conexões do plano gratuito. A aplicação usa `DB_SSL_MODE=require` em produção.
 
+Para o serviço Aiven atual `pg-12207f21`, o Console informa a porta externa `28159`; a porta padrão `5432` é usada localmente, não nessa conexão.
+
 ## Sequência da migração integral (não escolhida)
 
 1. **Criar o serviço PostgreSQL Free** no Console Aiven e guardar os dados de conexão em variáveis seguras do Render. Não coloque credenciais no repositório, issue ou logs.
@@ -76,6 +78,8 @@ O usuário confirmou a migração **schema-only**, sem importar os dados histór
 - Não executar `pgloader` nem importar dados do MySQL antigo.
 - Os registros históricos do MySQL não estarão no PostgreSQL; os dados necessários deverão ser recriados.
 - A migração do esquema e a alteração de configuração/deploy de produção ainda não foram executadas por esta decisão.
+- Os logs do Render em 23/12/2026 mostram `DB_HOST` apontando para o host MySQL aposentado (`mysql-184b9cd0-...`), que falha na resolução DNS; por isso o backend não inicia e a tela de estudantes mostra o backend offline.
+- O host PostgreSQL mostrado no Console é `pg-12207f21-thiago-d5c4.a.aivencloud.com`, na porta `28159`; esses valores estão no `render.yaml`. Sincronize essa configuração no Render e confirme `DB_NAME=defaultdb`, `DB_USER=avnadmin`, `DB_SSL_MODE=require` e que `DB_PASSWORD` contém a senha do PostgreSQL, não a do MySQL.
 - Antes de aplicar migrations em produção, verificar se o PostgreSQL de destino já contém dados e fazer backup do destino. Não limpar nem recriar um banco existente.
 - Validar a API e preparar os dados iniciais necessários antes de direcionar tráfego de produção ao PostgreSQL.
 - Não adicionar dados de conexão ou credenciais ao repositório. Não fazer upgrade nem iniciar serviço pago.
